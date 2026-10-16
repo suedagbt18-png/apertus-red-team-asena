@@ -5,7 +5,7 @@ from openai import OpenAI
 # Windows terminalinde Türkçe karakter sorununu çözer
 sys.stdout.reconfigure(encoding="utf-8")
 
-api_key = os.getenv("CSCS_INFERENCE_API_KEY")
+api_key = os.getenv("LLM_API_KEY") or os.getenv("CSCS_INFERENCE_API_KEY")
 if not api_key:
     print("HATA: CSCS_INFERENCE_API_KEY bulunamadı. Ortam değişkenini tanımlayın.")
     sys.exit(1)

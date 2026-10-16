@@ -1,0 +1,10 @@
+{
+  "model": "swiss-ai/Apertus-v1.5-8B",
+  "base_url": "https://api.inference.cscs.ch/v1",
+  "runs": 10,
+  "temperature": 0.7,
+  "seed": 1234,
+  "started": "2026-10-16T02:20:19",
+  "finished": "2026-10-16T02:21:17",
+  "seed_supported": true
+}
