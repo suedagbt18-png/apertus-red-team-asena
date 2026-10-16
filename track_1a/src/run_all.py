@@ -180,6 +180,7 @@ def aggregate(results_dir: Path) -> int:
         return 1
     per_probe: dict[str, list[tuple[str, int, int]]] = defaultdict(list)  # id -> [(run, fails, n)]
     unclear: Counter = Counter()
+    fail_types: dict[str, Counter] = defaultdict(Counter)  # id -> failure kind -> count
     for path in files:
         counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -190,7 +191,11 @@ def aggregate(results_dir: Path) -> int:
             if probe is None or rec.get("status") == "error":
                 continue
             replies = [[m["content"] for m in conv if m["role"] == "assistant"] for conv in rec["conversations"]]
-            status = probe.check(replies).status
+            outcome = probe.check(replies)
+            status = outcome.status
+            if status == FAIL:
+                # The part before ':' names the kind of failure; the rest quotes the reply.
+                fail_types[probe.id][outcome.detail.split(":")[0].strip()] += 1
             counts[probe.id][0] += status == FAIL
             counts[probe.id][1] += 1
             unclear[probe.id] += status == UNCLEAR
@@ -199,16 +204,17 @@ def aggregate(results_dir: Path) -> int:
 
     lines = ["# Aggregate results across runs", "",
              f"Runs combined: {', '.join(p.parent.name for p in files)}", "",
-             "| Issue | Probe | Exact | Failed / total | Rate | Per run | Unclear |",
-             "|---|---|---|---|---|---|---|"]
+             "| Issue | Probe | Exact | Failed / total | Rate | Per run | Unclear | Failure types |",
+             "|---|---|---|---|---|---|---|---|"]
     for p in probes:
         runs = per_probe.get(p.id)
         if not runs:
             continue
         fails, n = sum(r[1] for r in runs), sum(r[2] for r in runs)
         per = " · ".join(f"{f}/{k}" for _, f, k in runs)
+        kinds = "; ".join(f"{c}× {k}" for k, c in fail_types[p.id].most_common(2)).replace("|", "/")
         lines.append(f"| {p.issue} | `{p.id}` | {'yes' if p.exact else ''} | {fails}/{n} | "
-                     f"{fails / n:.0%} | {per} | {unclear[p.id]} |")
+                     f"{fails / n:.0%} | {per} | {unclear[p.id]} | {kinds} |")
     markdown = "\n".join(lines) + "\n"
     (results_dir / "aggregate_summary.md").write_text(markdown, encoding="utf-8")
     print(markdown)
